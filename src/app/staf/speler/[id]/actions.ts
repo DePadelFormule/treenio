@@ -118,7 +118,6 @@ export async function updateSpelerGegevens(
   revalidatePath("/staf/team");
   revalidatePath("/staf");
   revalidatePath("/vragenlijst");
-  revalidatePath("/academy");
   return { ok: true };
 }
 
