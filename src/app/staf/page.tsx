@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getHuidigeGebruiker } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/SignOutButton";
+import { stafMenu } from "@/lib/stafMenu";
 import type { PositieVoorkeur, Staf } from "@/lib/types/database";
 
 interface TrainerStatus {
@@ -74,26 +75,7 @@ export default async function StafPage() {
   const grens = Date.now() - 3 * 24 * 60 * 60 * 1000; // "nieuw" = laatste 3 dagen
   const ingevuld = status.filter((s) => s.aantal > 0);
 
-  // Alle trainers zien de app; alleen de AI-lesgenerator (kost geld per les),
-  // het lessenarchief en de afgeronde positie-inventarisatie zijn exclusief
-  // voor de hoofdtrainer.
-  const basisMenu = [
-    { href: "/staf/team", titel: "Team", uitleg: "Alle spelers: als tabel (opkomst, minuten, goals, assists, kaarten) of als spelerskaarten." },
-    { href: "/staf/faseoverzicht", titel: "Faseoverzicht", uitleg: "Opkomst, wedstrijdstats en doelen per speler over een zelfgekozen periode." },
-    { href: "/staf/wedstrijden", titel: "Wedstrijden", uitleg: "Programma beheren en per wedstrijd registreren (stats, keeper, scouting)." },
-    { href: "/staf/trainingen", titel: "Trainingen", uitleg: "Presentielijst bijhouden: wie was er, afmeldingen en inzet." },
-    { href: "/staf/materiaaldienst", titel: "Materiaaldienst", uitleg: "Wie zorgt er bij welke training of wedstrijd voor de materialen." },
-    { href: "/staf/spelsituaties", titel: "Spelsituaties", uitleg: "Tactisch tekenbord: magneetjes slepen, animatie maken en afspelen." },
-    { href: "/staf/positietaken", titel: "Taken per positie", uitleg: "Taken per positie (4-3-3) vastleggen en als printbare kaartjes uitdelen." },
-  ];
-  const menu = magAlles
-    ? [
-        ...basisMenu,
-        { href: "/staf/lesgenerator", titel: "Lesvoorbereiding", uitleg: "Papieren formulier printen en met een foto in het archief zetten, of de AI een training laten schrijven." },
-        { href: "/staf/lessen", titel: "Lessenarchief", uitleg: "Bewaarde trainingen teruglezen, printen en hergebruiken." },
-        { href: "/staf/posities", titel: "Positie-inventarisatie", uitleg: "Afgeronde inventarisatie: keuzes, uitkomst per speler en conclusie." },
-      ]
-    : basisMenu;
+  const menu = stafMenu(magAlles);
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">
@@ -107,11 +89,11 @@ export default async function StafPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/staf/account"
-            className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium text-neutral-600 transition hover:bg-neutral-100"
+            className="rounded-lg border border-navy-700 px-3 py-1.5 text-sm font-medium text-neutral-300 transition hover:bg-navy-800"
           >
             Mijn account
           </Link>
-          <SignOutButton />
+          <SignOutButton className="rounded-lg border border-navy-700 px-3 py-1.5 text-sm font-medium text-neutral-300 transition hover:bg-navy-800" />
         </div>
       </header>
 
