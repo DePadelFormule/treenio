@@ -2,9 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getHuidigeGebruiker } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { genereerMateriaaldienst } from "./actions";
+import { genereerMateriaaldienst, genereerDiensten } from "./actions";
 import { MateriaaldienstLijst, type MateriaaldienstRij, type SpelerOptie } from "@/components/MateriaaldienstLijst";
-import type { MateriaaldienstSessie, Training, Wedstrijd, Speler } from "@/lib/types/database";
+import { DienstLijst, type DienstRij } from "@/components/DienstLijst";
+import type { MateriaaldienstSessie, Training, Wedstrijd, Speler, Dienst, DienstType } from "@/lib/types/database";
 
 const DAGEN = ["zo", "ma", "di", "wo", "do", "vr", "za"];
 const MAANDEN = [
@@ -17,20 +18,34 @@ function label(datum: string) {
   return `${DAGEN[d.getDay()]} ${d.getDate()} ${MAANDEN[d.getMonth()]}`;
 }
 
-export default async function MateriaaldienstPage() {
+const TABS = [
+  { key: "materiaal", titel: "Materiaal" },
+  { key: "rijden", titel: "🚗 Rijden" },
+  { key: "vlaggen", titel: "🚩 Vlaggen" },
+] as const;
+
+export default async function MateriaaldienstPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const gebruiker = await getHuidigeGebruiker();
   if (!gebruiker) redirect("/login");
   if (gebruiker.rol !== "staf") redirect("/");
 
-  await genereerMateriaaldienst();
+  const { tab: tabParam } = await searchParams;
+  const tab = TABS.some((t) => t.key === tabParam) ? tabParam! : "materiaal";
+
+  await Promise.all([genereerMateriaaldienst(), genereerDiensten("rijden"), genereerDiensten("vlaggen")]);
 
   const supabase = await createClient();
-  const [{ data: sessies }, { data: trainingen }, { data: wedstrijden }, { data: spelers }] =
+  const [{ data: sessies }, { data: trainingen }, { data: wedstrijden }, { data: spelers }, { data: diensten }] =
     await Promise.all([
       supabase.from("materiaaldienst_sessies").select("*").order("volgorde", { ascending: true }),
       supabase.from("trainingen").select("id, datum"),
       supabase.from("wedstrijden").select("id, datum, tegenstander"),
       supabase.from("spelers").select("id, naam, gast").order("naam", { ascending: true }),
+      supabase.from("diensten").select("*"),
     ]);
 
   const trainingMap = new Map(((trainingen ?? []) as Pick<Training, "id" | "datum">[]).map((t) => [t.id, t]));
@@ -66,25 +81,94 @@ export default async function MateriaaldienstPage() {
     .filter((r): r is MateriaaldienstRij & { datum: string } => r !== null)
     .sort((a, b) => a.datum.localeCompare(b.datum));
 
+  function dienstRijen(type: DienstType): DienstRij[] {
+    return ((diensten ?? []) as Dienst[])
+      .filter((d) => d.type === type)
+      .map((d) => {
+        const wedstrijd = wedstrijdMap.get(d.wedstrijd_id);
+        if (!wedstrijd) return null;
+        return {
+          id: d.id,
+          label: label(wedstrijd.datum),
+          tegenstander: wedstrijd.tegenstander,
+          vandaag: wedstrijd.datum === vandaag,
+          verleden: wedstrijd.datum < vandaag,
+          spelerId: d.speler_id,
+          gedaan: d.gedaan,
+          datum: wedstrijd.datum,
+        };
+      })
+      .filter((r): r is DienstRij & { datum: string } => r !== null)
+      .sort((a, b) => a.datum.localeCompare(b.datum));
+  }
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <Link href="/staf" className="text-sm text-neutral-500 hover:text-sparta hover:underline">
         ← Terug naar dashboard
       </Link>
 
-      <h1 className="mt-4 mb-2 text-2xl font-bold text-sparta">Materiaaldienst</h1>
-      <p className="mb-6 text-sm text-neutral-500">
-        Per training en wedstrijd een duo dat de materialen verzorgt: los aanvinken wie ze heeft
-        gehaald en wie ze heeft opgeruimd — dat kan per speler apart, bijvoorbeeld als iemand
-        eerder wegging. Met het keuzemenu kies je een andere speler als ze onderling ruilen.
-      </p>
+      <h1 className="mt-4 mb-2 text-2xl font-bold text-sparta">Diensten</h1>
 
-      {rows.length > 0 ? (
-        <MateriaaldienstLijst rows={rows} spelers={spelerOpties} />
-      ) : (
-        <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
-          Nog geen trainingen of wedstrijden om een dienst voor in te delen.
-        </p>
+      <div className="mb-6 flex flex-wrap gap-2">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/staf/materiaaldienst?tab=${t.key}`}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+              tab === t.key ? "bg-sparta text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+            }`}
+          >
+            {t.titel}
+          </Link>
+        ))}
+      </div>
+
+      {tab === "materiaal" && (
+        <>
+          <p className="mb-6 text-sm text-neutral-500">
+            Per training en wedstrijd een duo dat de materialen verzorgt: los aanvinken wie ze heeft
+            gehaald en wie ze heeft opgeruimd — dat kan per speler apart, bijvoorbeeld als iemand
+            eerder wegging. Met het keuzemenu kies je een andere speler als ze onderling ruilen.
+          </p>
+          {rows.length > 0 ? (
+            <MateriaaldienstLijst rows={rows} spelers={spelerOpties} />
+          ) : (
+            <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
+              Nog geen trainingen of wedstrijden om een dienst voor in te delen.
+            </p>
+          )}
+        </>
+      )}
+
+      {tab === "rijden" && (
+        <>
+          <p className="mb-6 text-sm text-neutral-500">
+            Per wedstrijd één speler die rijdt. Klik op de auto zodra het geregeld is.
+          </p>
+          {dienstRijen("rijden").length > 0 ? (
+            <DienstLijst rows={dienstRijen("rijden")} spelers={spelerOpties} icoon="🚗" />
+          ) : (
+            <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
+              Nog geen wedstrijden om voor in te delen.
+            </p>
+          )}
+        </>
+      )}
+
+      {tab === "vlaggen" && (
+        <>
+          <p className="mb-6 text-sm text-neutral-500">
+            Per wedstrijd één speler die vlagt. Klik op de vlag zodra het geregeld is.
+          </p>
+          {dienstRijen("vlaggen").length > 0 ? (
+            <DienstLijst rows={dienstRijen("vlaggen")} spelers={spelerOpties} icoon="🚩" />
+          ) : (
+            <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
+              Nog geen wedstrijden om voor in te delen.
+            </p>
+          )}
+        </>
       )}
     </main>
   );
