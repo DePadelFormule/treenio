@@ -176,9 +176,13 @@ export async function wijzigDienstSpeler(dienst_id: string, speler_id: string) {
   return { ok: !error };
 }
 
-// Vult ontbrekende diensten aan: voor elke wedstrijd vanaf START_DATUM
-// zonder rij van dit type wordt een speler toegewezen, simpel alfabetisch
-// rondgaand op basis van hoeveel er al zijn toegewezen. Idempotent.
+// Vult ontbrekende diensten aan.
+// - "rijden": per wedstrijd krijgt élke speler een eigen rij, los aan te
+//   vinken als chauffeur — er zijn vaak 3 à 4 auto's nodig, dus geen vaste
+//   rondgaande toewijzing zoals bij vlaggen.
+// - "vlaggen": voor elke wedstrijd zonder rij wordt één speler toegewezen,
+//   simpel alfabetisch rondgaand op basis van hoeveel er al zijn toegewezen.
+// Beide idempotent.
 export async function genereerDiensten(type: DienstType) {
   const gebruiker = await getHuidigeGebruiker();
   if (gebruiker?.rol !== "staf") return { ok: false };
@@ -187,26 +191,46 @@ export async function genereerDiensten(type: DienstType) {
   const [{ data: wedstrijden }, { data: spelers }, { data: bestaand }] = await Promise.all([
     supabase.from("wedstrijden").select("id, datum").gte("datum", START_DATUM),
     supabase.from("spelers").select("id, naam, gast"),
-    supabase.from("diensten").select("wedstrijd_id").eq("type", type),
+    supabase.from("diensten").select("wedstrijd_id, speler_id").eq("type", type),
   ]);
 
-  const rotatie = ((spelers ?? []) as { id: string; naam: string; gast?: boolean | null }[])
+  const alleSpelers = ((spelers ?? []) as { id: string; naam: string; gast?: boolean | null }[])
     .filter((s) => !s.gast)
     .sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
-  if (rotatie.length === 0) return { ok: true };
+  if (alleSpelers.length === 0) return { ok: true };
+
+  const wedstrijdenLijst = ((wedstrijden ?? []) as { id: string; datum: string }[]).sort((a, b) =>
+    a.datum.localeCompare(b.datum),
+  );
+
+  if (type === "rijden") {
+    const bekend = new Set(
+      ((bestaand ?? []) as { wedstrijd_id: string; speler_id: string }[]).map(
+        (b) => `${b.wedstrijd_id}:${b.speler_id}`,
+      ),
+    );
+    const nieuw = wedstrijdenLijst.flatMap((w) =>
+      alleSpelers
+        .filter((s) => !bekend.has(`${w.id}:${s.id}`))
+        .map((s) => ({ type, wedstrijd_id: w.id, speler_id: s.id })),
+    );
+    if (nieuw.length === 0) return { ok: true };
+    const { error } = await supabase.from("diensten").insert(nieuw as never);
+    if (error) return { ok: false };
+    return { ok: true };
+  }
 
   const bekendeWedstrijden = new Set(
     ((bestaand ?? []) as { wedstrijd_id: string }[]).map((b) => b.wedstrijd_id),
   );
   let volgende = bekendeWedstrijden.size;
 
-  const nieuw = ((wedstrijden ?? []) as { id: string; datum: string }[])
+  const nieuw = wedstrijdenLijst
     .filter((w) => !bekendeWedstrijden.has(w.id))
-    .sort((a, b) => a.datum.localeCompare(b.datum))
     .map((w) => ({
       type,
       wedstrijd_id: w.id,
-      speler_id: rotatie[volgende++ % rotatie.length].id,
+      speler_id: alleSpelers[volgende++ % alleSpelers.length].id,
     }));
 
   if (nieuw.length === 0) return { ok: true };

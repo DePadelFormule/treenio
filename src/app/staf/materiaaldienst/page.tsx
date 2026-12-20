@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { genereerMateriaaldienst, genereerDiensten } from "./actions";
 import { MateriaaldienstLijst, type MateriaaldienstRij, type SpelerOptie } from "@/components/MateriaaldienstLijst";
 import { DienstLijst, type DienstRij } from "@/components/DienstLijst";
+import { WedstrijdKiezer, RijdenLijst, type RijdenWedstrijdOptie, type RijdenSpelerRij } from "@/components/RijdenLijst";
 import type { MateriaaldienstSessie, Training, Wedstrijd, Speler, Dienst, DienstType } from "@/lib/types/database";
 
 const DAGEN = ["zo", "ma", "di", "wo", "do", "vr", "za"];
@@ -27,13 +28,13 @@ const TABS = [
 export default async function MateriaaldienstPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; wedstrijd?: string }>;
 }) {
   const gebruiker = await getHuidigeGebruiker();
   if (!gebruiker) redirect("/login");
   if (gebruiker.rol !== "staf") redirect("/");
 
-  const { tab: tabParam } = await searchParams;
+  const { tab: tabParam, wedstrijd: wedstrijdParam } = await searchParams;
   const tab = TABS.some((t) => t.key === tabParam) ? tabParam! : "materiaal";
 
   await Promise.all([genereerMateriaaldienst(), genereerDiensten("rijden"), genereerDiensten("vlaggen")]);
@@ -102,6 +103,24 @@ export default async function MateriaaldienstPage({
       .sort((a, b) => a.datum.localeCompare(b.datum));
   }
 
+  const alleWedstrijden = Array.from(wedstrijdMap.values()).sort((a, b) => a.datum.localeCompare(b.datum));
+  const wedstrijdOpties: RijdenWedstrijdOptie[] = alleWedstrijden.map((w) => ({
+    id: w.id,
+    label: `${label(w.datum)} · vs. ${w.tegenstander}`,
+  }));
+  const eerstvolgende = alleWedstrijden.find((w) => w.datum >= vandaag) ?? alleWedstrijden[alleWedstrijden.length - 1];
+  const geselecteerdeWedstrijdId =
+    wedstrijdParam && alleWedstrijden.some((w) => w.id === wedstrijdParam) ? wedstrijdParam : eerstvolgende?.id;
+
+  const rijdenRows: RijdenSpelerRij[] = ((diensten ?? []) as Dienst[])
+    .filter((d) => d.type === "rijden" && d.wedstrijd_id === geselecteerdeWedstrijdId)
+    .map((d) => ({
+      dienstId: d.id,
+      naam: alleSpelers.find((s) => s.id === d.speler_id)?.naam ?? "?",
+      rijdt: d.gedaan,
+    }))
+    .sort((a, b) => a.naam.localeCompare(b.naam, "nl"));
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-8">
       <Link href="/staf" className="text-sm text-neutral-500 hover:text-sparta hover:underline">
@@ -143,11 +162,15 @@ export default async function MateriaaldienstPage({
 
       {tab === "rijden" && (
         <>
-          <p className="mb-6 text-sm text-neutral-500">
-            Per wedstrijd één speler die rijdt. Klik op de auto zodra het geregeld is.
+          <p className="mb-4 text-sm text-neutral-500">
+            Kies een wedstrijd en vink per speler aan wie er die wedstrijd rijdt — er mogen
+            meerdere auto&apos;s aangevinkt worden.
           </p>
-          {dienstRijen("rijden").length > 0 ? (
-            <DienstLijst rows={dienstRijen("rijden")} spelers={spelerOpties} icoon="🚗" />
+          {wedstrijdOpties.length > 0 && geselecteerdeWedstrijdId ? (
+            <>
+              <WedstrijdKiezer wedstrijden={wedstrijdOpties} geselecteerd={geselecteerdeWedstrijdId} />
+              <RijdenLijst rows={rijdenRows} />
+            </>
           ) : (
             <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
               Nog geen wedstrijden om voor in te delen.

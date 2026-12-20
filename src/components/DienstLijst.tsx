@@ -35,6 +35,7 @@ function DienstRijItem({ rij, spelers, icoon }: { rij: DienstRij; spelers: Spele
   const [spelerId, setSpelerId] = useState(rij.spelerId);
   const [gedaan, setGedaan] = useState(rij.gedaan);
   const [, start] = useTransition();
+  const naam = spelers.find((s) => s.id === spelerId)?.naam;
 
   function wisselSpeler(nieuweId: string) {
     const oudeId = spelerId;
@@ -66,6 +67,11 @@ function DienstRijItem({ rij, spelers, icoon }: { rij: DienstRij; spelers: Spele
           {rij.vandaag && <span className="ml-2 rounded-full bg-sparta/10 px-2 py-0.5 text-xs font-semibold text-sparta">vandaag</span>}
         </p>
         <p className="text-xs text-neutral-500">vs. {rij.tegenstander}</p>
+        {gedaan && naam && (
+          <p className="mt-0.5 text-sm font-semibold text-green-700">
+            {icoon} {naam}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-2">
         <select
