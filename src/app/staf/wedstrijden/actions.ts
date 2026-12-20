@@ -153,3 +153,19 @@ export async function setWedstrijdType(id: string, type: string) {
   revalidatePath("/staf/team");
   revalidatePath("/staf/team");
 }
+
+// Uitslag van een bestaande wedstrijd wijzigen (veldje op de uitslagen-tab).
+// Formaat "wij-tegen", bijv. "3-1".
+export async function setWedstrijdUitslag(id: string, uitslag: string) {
+  const gebruiker = await getHuidigeGebruiker();
+  if (gebruiker?.rol !== "staf") return;
+  const schoon = uitslag.trim();
+  if (schoon && !/^\d{1,2}-\d{1,2}$/.test(schoon)) return;
+  if (!id) return;
+
+  const supabase = await createClient();
+  await supabase.from("wedstrijden").update({ uitslag: schoon || null } as never).eq("id", id);
+  revalidatePath("/staf/wedstrijden");
+  revalidatePath("/staf/team");
+  revalidatePath("/staf");
+}
