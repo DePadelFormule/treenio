@@ -22,18 +22,18 @@ export interface TeamRij {
 
 type Type = "num" | "str";
 
-const KOLOMMEN: { key: keyof TeamRij; label: string; type: Type; center?: boolean }[] = [
+const KOLOMMEN: { key: keyof TeamRij; label: string; titel?: string; type: Type; center?: boolean }[] = [
   { key: "rugnummer", label: "#", type: "num" },
   { key: "naam", label: "Naam", type: "str" },
   { key: "positie", label: "Positie", type: "str" },
   { key: "opkomst", label: "Opkomst", type: "num", center: true },
-  { key: "opkomstGecorrigeerd", label: "Opk. gec.", type: "num", center: true },
+  { key: "opkomstGecorrigeerd", label: "Opk. gec.", titel: "Opkomst gecorrigeerd (2x te laat telt als 1x afwezig)", type: "num", center: true },
   { key: "teLaat", label: "Te laat", type: "num", center: true },
-  { key: "minuten", label: "Speelmin.", type: "num", center: true },
+  { key: "minuten", label: "Speelmin.", titel: "Speelminuten dit seizoen", type: "num", center: true },
   { key: "goals", label: "Goals", type: "num", center: true },
   { key: "assists", label: "Assists", type: "num", center: true },
-  { key: "geel", label: "🟨", type: "num", center: true },
-  { key: "rood", label: "🟥", type: "num", center: true },
+  { key: "geel", label: "🟨", titel: "Gele kaarten", type: "num", center: true },
+  { key: "rood", label: "🟥", titel: "Rode kaarten", type: "num", center: true },
 ];
 
 function RugnummerCel({ spelerId, waarde, onOpgeslagen }: { spelerId: string; waarde: number | null; onOpgeslagen: (n: number | null) => void }) {
@@ -105,6 +105,7 @@ export function TeamTabel({ rows: rowsProp }: { rows: TeamRij[] }) {
             {KOLOMMEN.map((k) => (
               <th
                 key={k.key}
+                title={k.titel}
                 onClick={() => klikKolom(k.key, k.type)}
                 className={`cursor-pointer select-none px-2 py-2.5 hover:text-sparta ${k.center ? "text-center" : ""} ${
                   k.key === "rugnummer"
