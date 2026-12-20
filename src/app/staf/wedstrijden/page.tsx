@@ -22,10 +22,55 @@ function datumLabel(iso: string): string {
   return `${DAGEN[d.getDay()]} ${d.getDate()} ${MAANDEN[d.getMonth()]}`;
 }
 
+interface Stand {
+  gespeeld: number;
+  gewonnen: number;
+  gelijk: number;
+  verloren: number;
+  voor: number;
+  tegen: number;
+  punten: number;
+}
+
+// Ons eigen seizoensrecord uit de ingevulde competitie-uitslagen (3-1-0). Geen
+// ranglijst van de hele poule — die cijfers van andere teams hebben we niet.
+function berekenStand(wedstrijden: Wedstrijd[]): Stand {
+  const stand: Stand = { gespeeld: 0, gewonnen: 0, gelijk: 0, verloren: 0, voor: 0, tegen: 0, punten: 0 };
+  for (const w of wedstrijden) {
+    if (w.type !== "competitie" && w.type != null) continue;
+    const m = w.uitslag?.match(/^(\d{1,2})-(\d{1,2})$/);
+    if (!m) continue;
+    const voor = Number(m[1]);
+    const tegen = Number(m[2]);
+    stand.gespeeld++;
+    stand.voor += voor;
+    stand.tegen += tegen;
+    if (voor > tegen) {
+      stand.gewonnen++;
+      stand.punten += 3;
+    } else if (voor === tegen) {
+      stand.gelijk++;
+      stand.punten += 1;
+    } else {
+      stand.verloren++;
+    }
+  }
+  return stand;
+}
+
 const TABS = [
   { key: "programma", titel: "Programma" },
   { key: "uitslagen", titel: "Uitslagen" },
 ] as const;
+
+function StandCel({ label, waarde, kleur }: { label: string; waarde: string | number; kleur?: string }) {
+  return (
+    <div className="rounded-lg bg-neutral-50 px-2 py-2.5">
+      <p className={`text-base font-semibold tabular-nums text-neutral-800 ${kleur ?? ""}`}>{waarde}</p>
+      <p className="mt-0.5 text-[11px] uppercase tracking-wide text-neutral-400">{label}</p>
+    </div>
+  );
+}
 
 export default async function WedstrijdenPage({
   searchParams,
@@ -56,6 +101,7 @@ export default async function WedstrijdenPage({
   const programma = gefilterd.filter((w) => w.datum >= vandaag).sort((a, b) => a.datum.localeCompare(b.datum));
   const uitslagen = gefilterd.filter((w) => w.datum < vandaag).sort((a, b) => b.datum.localeCompare(a.datum));
   const wedstrijden = tab === "programma" ? programma : uitslagen;
+  const stand = berekenStand(gefilterd);
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
@@ -86,6 +132,29 @@ export default async function WedstrijdenPage({
         ))}
       </div>
 
+      {/* Stand: eigen seizoensrecord uit de ingevulde competitie-uitslagen. */}
+      {stand.gespeeld > 0 && (
+        <div className="mb-5 rounded-xl border border-neutral-200 bg-white p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-semibold text-neutral-700">
+              Stand{faseFilter != null ? ` · fase ${faseFilter}` : ""}
+            </p>
+            <p className="text-xs text-neutral-400">Alleen competitiewedstrijden met een uitslag</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-6">
+            <StandCel label="Gespeeld" waarde={stand.gespeeld} />
+            <StandCel label="Gewonnen" waarde={stand.gewonnen} kleur="text-green-600" />
+            <StandCel label="Gelijk" waarde={stand.gelijk} kleur="text-neutral-500" />
+            <StandCel label="Verloren" waarde={stand.verloren} kleur="text-red-600" />
+            <StandCel
+              label="Doelsaldo"
+              waarde={`${stand.voor}-${stand.tegen} (${stand.voor - stand.tegen >= 0 ? "+" : ""}${stand.voor - stand.tegen})`}
+            />
+            <StandCel label="Punten" waarde={stand.punten} kleur="font-bold text-sparta" />
+          </div>
+        </div>
+      )}
+
       {/* Fase-filter */}
       {faseOpties.length > 0 && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -112,8 +181,17 @@ export default async function WedstrijdenPage({
       )}
 
       <ul className="mb-6 space-y-2">
-        {wedstrijden.map((w) => (
-          <li key={w.id} className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        {wedstrijden.map((w) => {
+          const m = tab === "uitslagen" ? w.uitslag?.match(/^(\d{1,2})-(\d{1,2})$/) : null;
+          const randKleur = !m
+            ? "border-l-neutral-200"
+            : Number(m[1]) > Number(m[2])
+              ? "border-l-green-400"
+              : Number(m[1]) < Number(m[2])
+                ? "border-l-red-400"
+                : "border-l-neutral-300";
+          return (
+          <li key={w.id} className={`flex flex-col gap-3 rounded-xl border border-neutral-200 ${tab === "uitslagen" ? `border-l-4 ${randKleur}` : ""} bg-white p-4 sm:flex-row sm:items-center sm:justify-between`}>
             <div className="flex min-w-0 items-center gap-3">
               <div className="w-14 shrink-0 text-center">
                 <p className="text-xs font-semibold uppercase text-neutral-400">{datumLabel(w.datum)}</p>
@@ -159,7 +237,8 @@ export default async function WedstrijdenPage({
               />
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
 
       {wedstrijden.length === 0 && (
