@@ -13,7 +13,7 @@ export const BASIS_MENU: MenuItem[] = [
   { href: "/staf/faseoverzicht", titel: "Faseoverzicht", uitleg: "Opkomst, wedstrijdstats en doelen per speler over een zelfgekozen periode." },
   { href: "/staf/wedstrijden", titel: "Wedstrijden", uitleg: "Programma beheren en per wedstrijd registreren (stats, keeper, scouting)." },
   { href: "/staf/trainingen", titel: "Trainingen", uitleg: "Presentielijst bijhouden: wie was er, afmeldingen en inzet." },
-  { href: "/staf/materiaaldienst", titel: "Materiaaldienst", uitleg: "Wie zorgt er bij welke training of wedstrijd voor de materialen." },
+  { href: "/staf/materiaaldienst", titel: "Diensten", uitleg: "Materiaal, rijden en vlaggen — wie doet wat bij welke training of wedstrijd." },
   { href: "/staf/spelsituaties", titel: "Spelsituaties", uitleg: "Tactisch tekenbord: magneetjes slepen, animatie maken en afspelen." },
   { href: "/staf/positietaken", titel: "Taken per positie", uitleg: "Taken per positie (4-3-3) vastleggen en als printbare kaartjes uitdelen." },
 ];

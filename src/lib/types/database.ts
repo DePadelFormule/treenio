@@ -247,6 +247,17 @@ export interface MateriaaldienstSessie {
   created_at: string;
 }
 
+export type DienstType = "rijden" | "vlaggen";
+
+export interface Dienst {
+  id: string;
+  type: DienstType;
+  wedstrijd_id: string;
+  speler_id: string;
+  gedaan: boolean;
+  created_at: string;
+}
+
 export interface TrainingOpkomstMaandView {
   speler_id: string;
   maand: string; // YYYY-MM
