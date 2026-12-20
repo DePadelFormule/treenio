@@ -25,12 +25,19 @@ const AANLEIDING_LABEL: Record<string, string> = {
   corner: "corner", vrije_trap: "vrije trap", penalty: "penalty",
 };
 
-export default async function VerslagPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function VerslagPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ opgeslagen?: string; fout?: string }>;
+}) {
   const gebruiker = await getHuidigeGebruiker();
   if (!gebruiker) redirect("/login");
   if (gebruiker.rol !== "staf") redirect("/");
 
   const { id } = await params;
+  const { opgeslagen, fout } = await searchParams;
   const supabase = await createClient();
 
   const { data: wedstrijd } = await supabase
@@ -210,6 +217,12 @@ export default async function VerslagPage({ params }: { params: Promise<{ id: st
           in te vullen; 1 verslag per wedstrijd, door alle trainers te lezen. */}
       <form action={bewaarWedstrijdVerslag} className="mt-8 rounded-xl border border-neutral-200 bg-white p-4">
         <input type="hidden" name="wedstrijd_id" value={id} />
+        {opgeslagen === "verslag" && (
+          <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">✓ Teamverslag opgeslagen</p>
+        )}
+        {fout === "verslag" && (
+          <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Opslaan mislukt. Probeer het nog eens.</p>
+        )}
         <h2 className="text-sm font-semibold text-neutral-700">Teamverslag</h2>
         <p className="mb-3 mt-0.5 text-xs text-neutral-400">
           Hoe speelden wij als team? Tijdens de rust of na afloop invullen.
@@ -235,6 +248,12 @@ export default async function VerslagPage({ params }: { params: Promise<{ id: st
       {/* Tegenstander-scouting: 1 per wedstrijd. Handig voor de returnwedstrijd. */}
       <form action={bewaarScouting} className="mt-6 rounded-xl border border-neutral-200 bg-white p-4">
         <input type="hidden" name="wedstrijd_id" value={id} />
+        {opgeslagen === "scouting" && (
+          <p className="mb-3 rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700">✓ Scouting opgeslagen</p>
+        )}
+        {fout === "scouting" && (
+          <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Opslaan mislukt. Probeer het nog eens.</p>
+        )}
         <h2 className="text-sm font-semibold text-neutral-700">Tegenstander · {w.tegenstander}</h2>
         <p className="mb-3 mt-0.5 text-xs text-neutral-400">
           Scouting voor de returnwedstrijd: hoe speelden zij?
