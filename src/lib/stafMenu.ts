@@ -14,14 +14,11 @@ export const BASIS_MENU: MenuItem[] = [
   { href: "/staf/wedstrijden", titel: "Wedstrijden", uitleg: "Programma beheren en per wedstrijd registreren (stats, keeper, scouting)." },
   { href: "/staf/trainingen", titel: "Trainingen", uitleg: "Presentielijst bijhouden: wie was er, afmeldingen en inzet." },
   { href: "/staf/materiaaldienst", titel: "Diensten", uitleg: "Materiaal, rijden en vlaggen — wie doet wat bij welke training of wedstrijd." },
-  { href: "/staf/spelsituaties", titel: "Spelsituaties", uitleg: "Tactisch tekenbord: magneetjes slepen, animatie maken en afspelen." },
-  { href: "/staf/positietaken", titel: "Taken per positie", uitleg: "Taken per positie (4-3-3) vastleggen en als printbare kaartjes uitdelen." },
+  { href: "/staf/archief", titel: "Archief", uitleg: "Posities ingevuld, vragenlijst, spelsituaties, positie-inventarisatie en taken per positie." },
 ];
 
 // Extra tegels, alleen voor wie mag_conclusie heeft (hoofdtrainer).
-export const MAG_ALLES_MENU: MenuItem[] = [
-  { href: "/staf/posities", titel: "Positie-inventarisatie", uitleg: "Afgeronde inventarisatie: keuzes, uitkomst per speler en conclusie." },
-];
+export const MAG_ALLES_MENU: MenuItem[] = [];
 
 export function stafMenu(magAlles: boolean): MenuItem[] {
   return magAlles ? [...BASIS_MENU, ...MAG_ALLES_MENU] : BASIS_MENU;

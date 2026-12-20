@@ -2,6 +2,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getHuidigeGebruiker } from "@/lib/auth";
 
@@ -19,7 +20,7 @@ export async function bewaarWedstrijdVerslag(formData: FormData) {
   if (!wedstrijdId) return;
 
   const supabase = await createClient();
-  await supabase.from("wedstrijd_verslag").upsert(
+  const { error } = await supabase.from("wedstrijd_verslag").upsert(
     {
       wedstrijd_id: wedstrijdId,
       ging_goed: veld(formData, "ging_goed"),
@@ -29,6 +30,11 @@ export async function bewaarWedstrijdVerslag(formData: FormData) {
     { onConflict: "wedstrijd_id" },
   );
   revalidatePath(`/staf/wedstrijd/${wedstrijdId}/verslag`);
+  // De forms hierboven zijn kale server-action forms zonder eigen JS-status,
+  // dus zonder deze redirect met statusparameter zag een mislukte save er
+  // identiek uit als een gelukte (het veld bleef gewoon de getypte tekst
+  // tonen). Zo krijgt de trainer altijd een duidelijke bevestiging of fout.
+  redirect(`/staf/wedstrijd/${wedstrijdId}/verslag?${error ? "fout" : "opgeslagen"}=verslag`);
 }
 
 // ---- Foto voorlezen met AI ------------------------------------------------
@@ -237,9 +243,12 @@ export async function bewaarScouting(formData: FormData) {
     } as never,
     { onConflict: "wedstrijd_id" },
   );
+  let fout = !!error;
   if (error) {
     // Vóór migratie 0024 bestaan omschakeling/standaardsituaties nog niet.
-    await supabase.from("wedstrijd_scouting").upsert(basis as never, { onConflict: "wedstrijd_id" });
+    const { error: error2 } = await supabase.from("wedstrijd_scouting").upsert(basis as never, { onConflict: "wedstrijd_id" });
+    fout = !!error2;
   }
   revalidatePath(`/staf/wedstrijd/${wedstrijdId}/verslag`);
+  redirect(`/staf/wedstrijd/${wedstrijdId}/verslag?${fout ? "fout" : "opgeslagen"}=scouting`);
 }

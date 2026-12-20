@@ -8,18 +8,36 @@ import { VerwijderKnop } from "@/components/VerwijderKnop";
 import { WedstrijdTypeKiezer } from "@/components/WedstrijdTypeKiezer";
 import { WedstrijdTijdInput } from "@/components/WedstrijdTijdInput";
 import { WedstrijdFaseKiezer } from "@/components/WedstrijdFaseKiezer";
+import { WedstrijdUitslagInput } from "@/components/WedstrijdUitslagInput";
 import type { Wedstrijd } from "@/lib/types/database";
+
+const DAGEN = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+const MAANDEN = [
+  "jan", "feb", "mrt", "apr", "mei", "jun",
+  "jul", "aug", "sep", "okt", "nov", "dec",
+];
+
+function datumLabel(iso: string): string {
+  const d = new Date(`${iso}T12:00:00`);
+  return `${DAGEN[d.getDay()]} ${d.getDate()} ${MAANDEN[d.getMonth()]}`;
+}
+
+const TABS = [
+  { key: "programma", titel: "Programma" },
+  { key: "uitslagen", titel: "Uitslagen" },
+] as const;
 
 export default async function WedstrijdenPage({
   searchParams,
 }: {
-  searchParams: Promise<{ fase?: string }>;
+  searchParams: Promise<{ fase?: string; tab?: string }>;
 }) {
   const gebruiker = await getHuidigeGebruiker();
   if (!gebruiker) redirect("/login");
   if (gebruiker.rol !== "staf") redirect("/");
 
-  const { fase: faseParam } = await searchParams;
+  const { fase: faseParam, tab: tabParam } = await searchParams;
+  const tab = TABS.some((t) => t.key === tabParam) ? tabParam! : "programma";
 
   const supabase = await createClient();
   const { data: alleWedstrijden } = await supabase
@@ -32,7 +50,12 @@ export default async function WedstrijdenPage({
   const volgendeFase = (faseOpties.at(-1) ?? 0) + 1;
 
   const faseFilter = faseParam && /^\d+$/.test(faseParam) ? Number(faseParam) : null;
-  const wedstrijden = faseFilter != null ? alle.filter((w) => w.fase === faseFilter) : alle;
+  const gefilterd = faseFilter != null ? alle.filter((w) => w.fase === faseFilter) : alle;
+
+  const vandaag = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+  const programma = gefilterd.filter((w) => w.datum >= vandaag).sort((a, b) => a.datum.localeCompare(b.datum));
+  const uitslagen = gefilterd.filter((w) => w.datum < vandaag).sort((a, b) => b.datum.localeCompare(a.datum));
+  const wedstrijden = tab === "programma" ? programma : uitslagen;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
@@ -47,44 +70,38 @@ export default async function WedstrijdenPage({
         </Link>
       </div>
 
-      {/* Programma plakken vanaf voetbal.nl */}
-      <div className="mb-6">
-        <PlakProgramma volgendeFase={volgendeFase} />
+      {/* Programma/uitslagen-tabs, zoals bij voetbal.nl */}
+      <div className="mb-5 flex gap-2">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/staf/wedstrijden?tab=${t.key}${faseFilter != null ? `&fase=${faseFilter}` : ""}`}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+              tab === t.key ? "bg-sparta text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+            }`}
+          >
+            {t.titel}
+            {t.key === "programma" && programma.length > 0 && ` (${programma.length})`}
+          </Link>
+        ))}
       </div>
-
-      {/* Snelle toevoeging */}
-      <form action={nieuweWedstrijd} className="mb-6 grid gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-[auto_1fr_auto_auto_auto_auto_auto]">
-        <input type="date" name="datum" required className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
-        <input type="text" name="tegenstander" placeholder="Tegenstander" required className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
-        <input type="time" name="tijd" title="Aanvangstijd" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
-        <input type="text" name="uitslag" placeholder="Uitslag (bijv. 3-1)" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
-        <input type="number" name="fase" min={1} defaultValue={volgendeFase} title="Fase" className="w-20 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
-        <select name="type" defaultValue="competitie" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm">
-          <option value="competitie">Competitie</option>
-          <option value="beker">Beker</option>
-          <option value="vriendschappelijk">Vriendschappelijk</option>
-        </select>
-        <button type="submit" className="rounded-lg bg-sparta px-4 py-1.5 text-sm font-semibold text-white hover:bg-sparta-dark">
-          Toevoegen
-        </button>
-      </form>
 
       {/* Fase-filter */}
       {faseOpties.length > 0 && (
-        <div className="mb-6 flex flex-wrap items-center gap-2">
+        <div className="mb-5 flex flex-wrap items-center gap-2">
           <Link
-            href="/staf/wedstrijden"
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+            href={`/staf/wedstrijden?tab=${tab}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
               faseFilter == null ? "bg-sparta text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
             }`}
           >
-            Alle
+            Alle fases
           </Link>
           {faseOpties.map((f) => (
             <Link
               key={f}
-              href={`/staf/wedstrijden?fase=${f}`}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+              href={`/staf/wedstrijden?tab=${tab}&fase=${f}`}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                 faseFilter === f ? "bg-sparta text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
               }`}
             >
@@ -94,17 +111,23 @@ export default async function WedstrijdenPage({
         </div>
       )}
 
-      <ul className="space-y-2">
+      <ul className="mb-6 space-y-2">
         {wedstrijden.map((w) => (
           <li key={w.id} className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="font-medium text-neutral-800">{w.tegenstander}</p>
-              <p className="mb-1.5 text-xs text-neutral-400">{w.datum}{w.uitslag ? ` · ${w.uitslag}` : ""}</p>
-              <span className="flex flex-wrap items-center gap-2">
-                <WedstrijdTijdInput id={w.id} begin={w.tijd ?? ""} />
-                <WedstrijdTypeKiezer id={w.id} begin={w.type ?? "competitie"} />
-                <WedstrijdFaseKiezer id={w.id} begin={w.fase ?? null} faseOpties={faseOpties} />
-              </span>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="w-14 shrink-0 text-center">
+                <p className="text-xs font-semibold uppercase text-neutral-400">{datumLabel(w.datum)}</p>
+                {w.tijd && tab === "programma" && <p className="text-xs text-neutral-400">{w.tijd}</p>}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-medium text-neutral-800">{w.tegenstander}</p>
+                <span className="mt-1 flex flex-wrap items-center gap-2">
+                  {tab === "programma" && <WedstrijdTijdInput id={w.id} begin={w.tijd ?? ""} />}
+                  {tab === "uitslagen" && <WedstrijdUitslagInput id={w.id} begin={w.uitslag ?? ""} />}
+                  <WedstrijdTypeKiezer id={w.id} begin={w.type ?? "competitie"} />
+                  <WedstrijdFaseKiezer id={w.id} begin={w.fase ?? null} faseOpties={faseOpties} />
+                </span>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <Link
@@ -115,7 +138,11 @@ export default async function WedstrijdenPage({
               </Link>
               <Link
                 href={`/staf/wedstrijd/${w.id}/verslag`}
-                className="rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-semibold text-neutral-600 hover:border-sparta hover:text-sparta"
+                className={`rounded-lg border px-3 py-1.5 text-sm font-semibold ${
+                  tab === "uitslagen" && !w.uitslag
+                    ? "border-amber-400 text-amber-700 hover:bg-amber-50"
+                    : "border-neutral-300 text-neutral-600 hover:border-sparta hover:text-sparta"
+                }`}
               >
                 Verslag
               </Link>
@@ -136,10 +163,37 @@ export default async function WedstrijdenPage({
       </ul>
 
       {wedstrijden.length === 0 && (
-        <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
-          {faseFilter != null ? "Geen wedstrijden in deze fase." : "Nog geen wedstrijden. Voeg er hierboven één toe."}
+        <p className="mb-6 rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
+          {tab === "programma" ? "Geen geplande wedstrijden." : "Nog geen gespeelde wedstrijden."}
+          {faseFilter != null && " (in deze fase)"}
         </p>
       )}
+
+      {/* Beheer: programma plakken en handmatig toevoegen */}
+      <details className="rounded-xl border border-neutral-200 bg-white p-4">
+        <summary className="cursor-pointer select-none text-sm font-semibold text-sparta">
+          + Wedstrijd toevoegen
+        </summary>
+        <form action={nieuweWedstrijd} className="mt-3 grid gap-3 sm:grid-cols-[auto_1fr_auto_auto_auto_auto_auto]">
+          <input type="date" name="datum" required className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
+          <input type="text" name="tegenstander" placeholder="Tegenstander" required className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
+          <input type="time" name="tijd" title="Aanvangstijd" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
+          <input type="text" name="uitslag" placeholder="Uitslag (bijv. 3-1)" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
+          <input type="number" name="fase" min={1} defaultValue={volgendeFase} title="Fase" className="w-20 rounded-lg border border-neutral-300 px-2 py-1.5 text-sm" />
+          <select name="type" defaultValue="competitie" className="rounded-lg border border-neutral-300 px-2 py-1.5 text-sm">
+            <option value="competitie">Competitie</option>
+            <option value="beker">Beker</option>
+            <option value="vriendschappelijk">Vriendschappelijk</option>
+          </select>
+          <button type="submit" className="rounded-lg bg-sparta px-4 py-1.5 text-sm font-semibold text-white hover:bg-sparta-dark">
+            Toevoegen
+          </button>
+        </form>
+      </details>
+
+      <div className="mt-3">
+        <PlakProgramma volgendeFase={volgendeFase} />
+      </div>
     </main>
   );
 }
