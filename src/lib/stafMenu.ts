@@ -6,9 +6,8 @@ export interface MenuItem {
   uitleg: string;
 }
 
-// Alle trainers zien dit; alleen de AI-lesgenerator (kost geld per les), het
-// lessenarchief en de afgeronde positie-inventarisatie zijn exclusief voor de
-// hoofdtrainer (zie MAG_ALLES_MENU).
+// Alle trainers zien dit; alleen de afgeronde positie-inventarisatie is
+// exclusief voor de hoofdtrainer (zie MAG_ALLES_MENU).
 export const BASIS_MENU: MenuItem[] = [
   { href: "/staf/team", titel: "Team", uitleg: "Alle spelers: als tabel (opkomst, minuten, goals, assists, kaarten) of als spelerskaarten." },
   { href: "/staf/faseoverzicht", titel: "Faseoverzicht", uitleg: "Opkomst, wedstrijdstats en doelen per speler over een zelfgekozen periode." },
@@ -21,8 +20,6 @@ export const BASIS_MENU: MenuItem[] = [
 
 // Extra tegels, alleen voor wie mag_conclusie heeft (hoofdtrainer).
 export const MAG_ALLES_MENU: MenuItem[] = [
-  { href: "/staf/lesgenerator", titel: "Lesvoorbereiding", uitleg: "Papieren formulier printen en met een foto in het archief zetten, of de AI een training laten schrijven." },
-  { href: "/staf/lessen", titel: "Lessenarchief", uitleg: "Bewaarde trainingen teruglezen, printen en hergebruiken." },
   { href: "/staf/posities", titel: "Positie-inventarisatie", uitleg: "Afgeronde inventarisatie: keuzes, uitkomst per speler en conclusie." },
 ];
 

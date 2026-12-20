@@ -50,14 +50,10 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Alleen voor de hoofdtrainer (mag_conclusie): de afgeronde positie-
-  // inventarisatie en de AI-lesgenerator (kost geld per gegenereerde les) met
-  // het lessenarchief. Alle andere staf-pagina's zijn voor alle trainers.
-  // We schermen dit hier centraal af, niet alleen in het menu, zodat directe
+  // inventarisatie. Alle andere staf-pagina's zijn voor alle trainers. We
+  // schermen dit hier centraal af, niet alleen in het menu, zodat directe
   // URL's ook geblokkeerd worden.
-  const alleenHoofdtrainer =
-    path.startsWith("/staf/posities") ||
-    path.startsWith("/staf/lesgenerator") ||
-    path.startsWith("/staf/lessen");
+  const alleenHoofdtrainer = path.startsWith("/staf/posities");
   if (user && alleenHoofdtrainer) {
     const { data: staf } = await supabase
       .from("staf")
